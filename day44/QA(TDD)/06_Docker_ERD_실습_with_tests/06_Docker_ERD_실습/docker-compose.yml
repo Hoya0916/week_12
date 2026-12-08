@@ -1,0 +1,66 @@
+# Sentinel 프로젝트 Docker Compose 템플릿
+# 사용법:
+# 1. 이 파일을 실습 루트에 두고
+# 2. python/, dashboard/ 경로를 실제 레포 위치로 조정하거나
+# 3. 각 레포를 하위 폴더로 클론한 뒤 경로를 맞춥니다.
+# 4. cp .env.example .env 후 필요 시 수정
+# 5. docker compose up --build
+
+services:
+  # PostgreSQL (오늘 사용하는 DB)
+  db:
+    image: postgres:15-alpine
+    container_name: sentinel-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sentinel}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sentinel123}
+      POSTGRES_DB: ${POSTGRES_DB:-sentinel}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sentinel} -d ${POSTGRES_DB:-sentinel}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Python ML 파이프라인
+  python:
+    build:
+      context: ./python   # 실제 5_Sentinel_python 경로로 변경 가능
+      dockerfile: Dockerfile
+    container_name: sentinel-python
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-sentinel}:${POSTGRES_PASSWORD:-sentinel123}@db:5432/${POSTGRES_DB:-sentinel}
+      CMAPSS_DATASET: FD004
+    volumes:
+      - ./python/data:/app/data
+      - ./python/outputs:/app/outputs
+    # 기본적으로는 대기. 필요 시 스크립트 실행
+    command: ["sleep", "infinity"]
+
+  # React Dashboard
+  dashboard:
+    build:
+      context: ./dashboard   # 실제 5_Sentinel_dashboard 경로로 변경 가능
+      dockerfile: Dockerfile
+    container_name: sentinel-dashboard
+    depends_on:
+      - db
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_BASE: http://localhost:5173
+      # 필요 시 GEMINI_API_KEY 등 추가
+    volumes:
+      - ./dashboard:/app
+      - /app/node_modules
+
+volumes:
+  pgdata:

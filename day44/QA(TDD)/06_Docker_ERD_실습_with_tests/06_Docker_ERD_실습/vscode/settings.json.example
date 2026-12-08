@@ -1,0 +1,13 @@
+{
+  "sqltools.connections": [
+    {
+      "name": "Sentinel PostgreSQL",
+      "driver": "PostgreSQL",
+      "server": "localhost",
+      "port": 5432,
+      "database": "sentinel",
+      "username": "sentinel",
+      "password": "sentinel123"
+    }
+  ]
+}
